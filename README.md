@@ -1,19 +1,30 @@
-# PrayStreak - Islamic Prayer Tracking App
+# PrayStreak
 
-A modern web application for tracking daily prayers and providing Islamic guidance through AI-powered Quranic chatbot.
+Prayer times, a daily prayer log and a record you can keep, in the look of an old Sana'a tower house. Each prayer has a stained-glass window that lights when you log it.
 
 ## Features
 
-- 📿 **Prayer Tracking**: Track your daily prayers with a beautiful streak counter
-- 🕌 **Prayer Times**: Get accurate prayer times for your location
-- 🤖 **AI Quranic Guidance**: Chat with an AI assistant trained on Quranic teachings
-- 🌙 **Islamic Design**: Beautiful, respectful UI with Islamic themes
-- 📱 **Responsive**: Works perfectly on desktop and mobile devices
+- **Prayer times** worked out on the device from your location or a chosen city, with a choice of calculation method and Asr time
+- **Prayer log**: on time, late or missed, with changes at any time
+- **Streaks**: a day counts when all five are prayed, on time or late
+- **Excused days** that pause the streak for a period, illness or travel
+- **Qada list** of prayers to make up, filled from missed prayers
+- **History** with a tappable calendar and a 30-day summary
+- **Reminders** at or before each prayer, while the app is open
+- **Qibla** direction, with a live compass on phones that have one
+- **Tasbih** counter
+- **Ramadan**: suhoor and iftar countdowns and a fasting log, plus the Hijri date all year
+- **Install and offline use**
+- **Backup and restore** as a JSON file
+- **Quran guidance** from an AI assistant, with prepared answers when it is unavailable
+
+All records stay in the browser. There are no accounts. Questions typed into Quran guidance are sent to OpenAI.
 
 ## Tech Stack
 
-- **Frontend**: Next.js 14, React, TypeScript
+- **Frontend**: Next.js 15, React 19, TypeScript
 - **Styling**: Tailwind CSS, shadcn/ui components
+- **Prayer times and qibla**: [adhan](https://github.com/batoulapps/adhan-js)
 - **AI**: OpenAI GPT models via AI SDK
 - **Deployment**: Vercel-ready
 
@@ -23,7 +34,7 @@ A modern web application for tracking daily prayers and providing Islamic guidan
 
 - Node.js 18+ 
 - npm, yarn, or pnpm
-- OpenAI API key
+- OpenAI API key (optional, for live Quran guidance)
 
 ### Installation
 
@@ -72,75 +83,27 @@ A modern web application for tracking daily prayers and providing Islamic guidan
 6. **Open your browser**
    Navigate to [http://localhost:3000](http://localhost:3000)
 
-## API Security Considerations
+## API security
 
-### Current Implementation
-The app currently uses OpenAI API keys with basic validation. The implementation includes:
+The guidance endpoint validates its input, accepts only user and assistant messages, caps their length and allows 10 questions a minute per client. The limit is held in memory by each server instance. For a busy public site, add a shared rate limit and a spending cap on the OpenAI key.
 
-- ✅ Environment variable usage (no hardcoded keys)
-- ✅ Basic API key validation
-- ✅ Fallback responses when API quota is exceeded
-- ✅ Error handling for missing API keys
+## Tests
 
-### Security Improvements Needed
-The following security enhancements should be implemented for production:
-
-1. **API Key Validation**: Add proper validation for API key format
-2. **Rate Limiting**: Implement rate limiting to prevent abuse
-3. **User Authentication**: Add user authentication before allowing AI chat
-4. **Input Sanitization**: Validate and sanitize user inputs
-5. **API Key Rotation**: Implement secure API key rotation
-6. **Monitoring**: Add logging and monitoring for API usage
-
-### Example Security Improvements
-
-```typescript
-// Enhanced API key validation
-const validateApiKey = (apiKey: string) => {
-  if (!apiKey || apiKey.length < 20) {
-    throw new Error('Invalid API key format');
-  }
-  if (!apiKey.startsWith('sk-')) {
-    throw new Error('Invalid OpenAI API key format');
-  }
-  return true;
-};
-
-// Rate limiting implementation
-const rateLimiter = new Map();
-const checkRateLimit = (userId: string) => {
-  const now = Date.now();
-  const userRequests = rateLimiter.get(userId) || [];
-  const recentRequests = userRequests.filter(time => now - time < 60000); // 1 minute
-  
-  if (recentRequests.length >= 10) { // 10 requests per minute
-    throw new Error('Rate limit exceeded');
-  }
-  
-  recentRequests.push(now);
-  rateLimiter.set(userId, recentRequests);
-};
+```bash
+npm test
 ```
 
-## Project Structure
+## Project structure
 
 ```
-PrayStreak/
-├── app/                    # Next.js app directory
-│   ├── api/               # API routes
-│   │   ├── quran-chat/    # AI chatbot endpoint
-│   │   └── test-ai/       # AI testing endpoint
-│   ├── globals.css        # Global styles
-│   ├── layout.tsx         # Root layout
-│   └── page.tsx           # Home page
-├── components/            # React components
-│   ├── ui/               # shadcn/ui components
-│   ├── prayer-times.tsx  # Prayer times component
-│   ├── quran-chatbot.tsx # AI chat interface
-│   └── streak-tracker.tsx # Prayer streak tracker
-├── hooks/                # Custom React hooks
-├── lib/                  # Utility functions
-└── public/              # Static assets
+app/                  Routes, the web manifest and the guidance API
+components/app/       The app's screens
+components/ui/        shadcn/ui components
+lib/records.ts        Prayer log, streaks, qada, migration (pure functions)
+lib/times.ts          Prayer times, Hijri date, qibla
+lib/store.ts          Saving to the browser
+public/sw.js          Offline support
+PRODUCT.md, DESIGN.md Product facts and the design system
 ```
 
 ## Deployment

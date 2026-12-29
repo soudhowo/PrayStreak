@@ -1,76 +1,33 @@
 import { openai } from "@ai-sdk/openai"
 import { streamText } from "ai"
+import { z } from "zod"
+import { preparedAnswer } from "@/lib/prepared-answers"
 
 export const maxDuration = 30
 
-// Fallback responses for when API quota is exceeded
-const fallbackResponses = {
-  "patience": {
-    content: "Assalamu Alaikum! Regarding patience, the Quran provides beautiful guidance in Surah Al-Baqarah (2:153): 'O you who have believed, seek help through patience and prayer. Indeed, Allah is with the patient.' This verse teaches us that patience is not just waiting, but actively seeking Allah's help through prayer. The Quran also mentions in Surah Al-Imran (3:200): 'O you who have believed, persevere and endure and remain stationed and fear Allah that you may be successful.' Remember, Allah loves those who are patient, and every difficulty is followed by ease (Surah Ash-Sharh 94:5-6).",
-    verses: ["2:153", "3:200", "94:5-6"]
-  },
-  "difficulties": {
-    content: "Assalamu Alaikum! The Quran provides comfort for handling difficulties. In Surah Al-Baqarah (2:286), Allah says: 'Allah does not burden a soul beyond that it can bear.' This reminds us that every challenge is within our capacity. Surah Ash-Sharh (94:5-6) tells us: 'For indeed, with hardship [will be] ease. Indeed, with hardship [will be] ease.' This beautiful repetition emphasizes that ease follows hardship. Trust in Allah's plan and remember that He is the best of planners (Surah Al-Imran 3:54).",
-    verses: ["2:286", "94:5-6", "3:54"]
-  },
-  "forgiveness": {
-    content: "Assalamu Alaikum! The Quran emphasizes forgiveness beautifully. In Surah Al-Imran (3:134), Allah describes the righteous as those 'who spend [in the cause of Allah] during ease and hardship, who restrain anger and who pardon the people.' And in Surah An-Nur (24:22): 'Let them pardon and overlook. Would you not like that Allah should forgive you?' The Quran teaches that forgiveness is a path to Allah's mercy. Remember, Allah is the Most Forgiving, the Most Merciful.",
-    verses: ["3:134", "24:22"]
-  },
-  "salah": {
-    content: "Assalamu Alaikum! Salah (prayer) is a fundamental pillar of Islam. The Quran mentions in Surah Al-Baqarah (2:43): 'And establish prayer and give zakah and bow with those who bow [in worship and obedience].' Prayer is our direct connection with Allah. In Surah Al-Ankabut (29:45): 'Indeed, prayer prohibits immorality and wrongdoing.' Regular prayer helps us maintain our spiritual connection and moral compass. The Quran emphasizes prayer as a means of seeking Allah's help and guidance.",
-    verses: ["2:43", "29:45"]
-  },
-  "gratitude": {
-    content: "Assalamu Alaikum! Gratitude is highly emphasized in the Quran. In Surah Ibrahim (14:7), Allah says: 'If you are grateful, I will surely increase you [in favor].' And in Surah Al-Baqarah (2:152): 'So remember Me; I will remember you. And be grateful to Me and do not deny Me.' The Quran teaches that gratitude attracts more blessings from Allah. Being thankful for what we have opens doors to more goodness.",
-    verses: ["14:7", "2:152"]
-  },
-  "helping others": {
-    content: "Assalamu Alaikum! Helping others is a core teaching of the Quran. In Surah Al-Ma'un (107:1-7), Allah warns against neglecting the needy. The Quran encourages charity and helping those in need. In Surah Al-Baqarah (2:177), righteousness includes 'giving wealth, in spite of love for it, to relatives, orphans, the needy, the traveler, those who ask [for help], and for freeing slaves.' Helping others is a way to earn Allah's pleasure and blessings.",
-    verses: ["107:1-7", "2:177"]
-  },
-  "anxiety": {
-    content: "Assalamu Alaikum! The Quran provides comfort for anxiety and worry. In Surah Al-Baqarah (2:286), Allah assures us: 'Allah does not burden a soul beyond that it can bear.' And in Surah At-Talaq (65:3): 'And whoever relies upon Allah - then He is sufficient for him.' The Quran teaches us to put our trust in Allah and seek His help through prayer. Remember, Allah is with those who are patient and those who do good.",
-    verses: ["2:286", "65:3"]
-  },
-  "default": {
-    content: "Assalamu Alaikum! I'm here to provide guidance based on the Holy Quran. While I'm currently experiencing technical limitations, I encourage you to: 1) Read the Quran regularly, 2) Consult with qualified Islamic scholars for detailed guidance, 3) Remember that Allah is always near and responsive to our prayers. The Quran teaches us to seek knowledge and guidance from authentic sources. May Allah guide us all to the straight path.",
-    verses: ["2:186", "39:53"]
-  }
+const MAX_TURNS = 12
+const bodySchema = z.object({
+  messages: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(8000) }))
+    .min(1)
+    .max(200),
+})
+
+// Per server instance, so this slows abuse down rather than fully preventing it.
+const WINDOW = 60_000
+const LIMIT = 10
+const recent = new Map<string, number[]>()
+
+function overLimit(client: string): boolean {
+  const now = Date.now()
+  for (const [key, times] of recent) if (now - times[times.length - 1] > WINDOW) recent.delete(key)
+  const times = (recent.get(client) ?? []).filter((t) => now - t < WINDOW)
+  if (times.length >= LIMIT) return true
+  recent.set(client, [...times, now])
+  return false
 }
 
-export async function POST(req: Request) {
-  try {
-    console.log("API route called")
-    
-    // Check if OpenAI API key is available
-    if (!process.env.OPENAI_API_KEY) {
-      console.error("OpenAI API key not found")
-      return new Response(JSON.stringify({ 
-        error: "OpenAI API key not configured. Please set OPENAI_API_KEY environment variable." 
-      }), {
-        status: 500,
-        headers: { "Content-Type": "application/json" }
-      })
-    }
-
-    console.log("OpenAI API key found, length:", process.env.OPENAI_API_KEY?.length)
-
-    const { messages } = await req.json()
-    console.log("API received messages:", messages)
-
-    // Convert messages to the correct format for AI SDK
-    const formattedMessages = messages.map((msg: any) => ({
-      role: msg.role,
-      content: msg.content
-    }))
-
-    console.log("Creating streamText with model: gpt-3.5-turbo")
-    
-    try {
-      const result = streamText({
-        model: openai("gpt-3.5-turbo"),
-        system: `You are an Islamic guidance assistant specializing in Quranic teachings. Your role is to provide authentic, respectful, and accurate guidance based solely on the Holy Quran. 
+const SYSTEM = `You are an Islamic guidance assistant specializing in Quranic teachings. Your role is to provide authentic, respectful, and accurate guidance based solely on the Holy Quran. 
 
 CORE PRINCIPLES:
 1. ONLY provide answers based on Quranic verses and their authentic interpretations
@@ -112,78 +69,74 @@ EXAMPLE RESPONSES:
 - Provide encouragement and hope
 - Suggest further study of related verses
 
-Remember: Your primary goal is to help users understand and apply Quranic teachings in their daily lives while maintaining the utmost respect for Islamic traditions and encouraging consultation with qualified scholars for complex matters.`,
-        messages: formattedMessages,
-      })
+Remember: Your primary goal is to help users understand and apply Quranic teachings in their daily lives while maintaining the utmost respect for Islamic traditions and encouraging consultation with qualified scholars for complex matters.`
 
-      console.log("Stream created successfully")
-      return result.toUIMessageStreamResponse()
-      
-    } catch (apiError: any) {
-      console.log("API error, using fallback response:", apiError.message)
-      
-      // Check if it's a quota error and provide fallback
-      if (apiError.message?.includes('insufficient_quota') || apiError.message?.includes('quota')) {
-        const lastUserMessage = messages[messages.length - 1]?.content?.toLowerCase() || ""
-        
-        // Find appropriate fallback response
-        let fallbackResponse = fallbackResponses.default
-        for (const [key, response] of Object.entries(fallbackResponses)) {
-          if (lastUserMessage.includes(key)) {
-            fallbackResponse = response
-            break
-          }
-        }
-        
-        // Create a streaming response for the fallback
-        const encoder = new TextEncoder()
-        const readable = new ReadableStream({
-          start(controller) {
-            const response = fallbackResponse.content
-            const words = response.split(' ')
-            
-            let index = 0
-            const streamWords = () => {
-              if (index < words.length) {
-                const chunk = words[index] + (index < words.length - 1 ? ' ' : '')
-                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'text-delta', textDelta: chunk })}\n\n`))
-                index++
-                setTimeout(streamWords, 50) // Stream words with delay
-              } else {
-                controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-                controller.close()
-              }
-            }
-            
-            setTimeout(streamWords, 100)
-          }
-        })
-        
-        return new Response(readable, {
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            'Cache-Control': 'no-cache',
-            'Connection': 'keep-alive',
-          },
-        })
-      }
-      
-      throw apiError
-    }
+const fail = (error: string, status: number) => Response.json({ error }, { status })
 
-  } catch (error) {
-    console.error("API error:", error)
-    console.error("Error details:", {
-      name: error instanceof Error ? error.name : 'Unknown',
-      message: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : 'No stack trace'
-    })
-    return new Response(JSON.stringify({ 
-      error: "Internal server error", 
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" }
-    })
+const textHeaders = (source: "ai" | "prepared") => ({
+  "Content-Type": "text/plain; charset=utf-8",
+  "Cache-Control": "no-store",
+  "X-Answer-Source": source,
+})
+
+export async function POST(req: Request) {
+  const client = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local"
+  if (overLimit(client)) return fail("Too many questions at once. Wait a minute, then try again.", 429)
+
+  const body = bodySchema.safeParse(await req.json().catch(() => null))
+  if (!body.success) return fail("That question could not be read. Try a shorter one.", 400)
+  const messages = body.data.messages.slice(-MAX_TURNS)
+  const question = messages[messages.length - 1]
+  if (question.role !== "user" || question.content.length > 1000) {
+    return fail("That question could not be read. Try a shorter one.", 400)
   }
+  const prepared = () => new Response(preparedAnswer(question.content), { headers: textHeaders("prepared") })
+
+  if (!process.env.OPENAI_API_KEY) return prepared()
+
+  const result = streamText({
+    model: openai(process.env.OPENAI_MODEL || "gpt-3.5-turbo"),
+    system: SYSTEM,
+    messages,
+    abortSignal: req.signal,
+    onError: ({ error }) => console.error("Quran guidance failed:", error instanceof Error ? error.message : error),
+  })
+
+  // Provider errors arrive inside the stream, so wait for the first words before choosing a response.
+  const parts = result.fullStream[Symbol.asyncIterator]()
+  const nextText = async (): Promise<string | null> => {
+    for (;;) {
+      const { done, value } = await parts.next()
+      if (done) return null
+      if (value.type === "error") throw value.error
+      if (value.type === "text-delta" && value.text) return value.text
+    }
+  }
+  let first: string | null
+  try {
+    first = await nextText()
+  } catch {
+    return prepared()
+  }
+  if (first === null) return prepared()
+
+  const encoder = new TextEncoder()
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(first))
+    },
+    async pull(controller) {
+      try {
+        const text = await nextText()
+        if (text === null) controller.close()
+        else controller.enqueue(encoder.encode(text))
+      } catch (error) {
+        controller.error(error)
+      }
+    },
+    async cancel() {
+      await parts.return?.()
+    },
+  })
+  return new Response(stream, { headers: textHeaders("ai") })
 }
