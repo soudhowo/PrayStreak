@@ -16,9 +16,9 @@ Prayer times, a daily prayer log and a record you can keep, in the look of an ol
 - **Ramadan**: suhoor and iftar countdowns and a fasting log, plus the Hijri date all year
 - **Install and offline use**
 - **Backup and restore** as a JSON file
-- **Quran guidance** from an AI assistant, with prepared answers when it is unavailable
+- **Quran guidance** from an AI assistant (coming soon, switched off in `lib/features.ts`)
 
-All records stay in the browser. There are no accounts. Questions typed into Quran guidance are sent to OpenAI.
+All records stay in the browser. There are no accounts. Quran guidance is switched off. When it is on, questions typed there are sent to OpenAI.
 
 ## Tech Stack
 
@@ -34,7 +34,7 @@ All records stay in the browser. There are no accounts. Questions typed into Qur
 
 - Node.js 18+ 
 - npm, yarn, or pnpm
-- OpenAI API key (optional, for live Quran guidance)
+- OpenAI API key (only if you switch Quran guidance on)
 
 ### Installation
 
@@ -85,7 +85,7 @@ All records stay in the browser. There are no accounts. Questions typed into Qur
 
 ## API security
 
-The guidance endpoint validates its input, accepts only user and assistant messages, caps their length and allows 10 questions a minute per client. The limit is held in memory by each server instance. For a busy public site, add a shared rate limit and a spending cap on the OpenAI key.
+The guidance endpoint returns 503 while `AI_GUIDANCE_ENABLED` in `lib/features.ts` is `false`, even if a key is set. When switched on, it validates its input, accepts only user and assistant messages, caps their length and allows 10 questions a minute per client. The limit is held in memory by each server instance. For a busy public site, add a shared rate limit and a spending cap on the OpenAI key.
 
 ## Tests
 
@@ -119,7 +119,7 @@ PRODUCT.md, DESIGN.md Product facts and the design system
 
 Make sure to set these in your deployment platform:
 
-- `OPENAI_API_KEY`: Your OpenAI API key
+- `OPENAI_API_KEY`: Your OpenAI API key (not needed while Quran guidance is off)
 - `NODE_ENV`: Set to `production`
 
 ## Contributing

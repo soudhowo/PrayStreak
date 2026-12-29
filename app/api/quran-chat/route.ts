@@ -1,6 +1,7 @@
 import { openai } from "@ai-sdk/openai"
 import { streamText } from "ai"
 import { z } from "zod"
+import { AI_GUIDANCE_ENABLED } from "@/lib/features"
 import { preparedAnswer } from "@/lib/prepared-answers"
 
 export const maxDuration = 30
@@ -80,6 +81,8 @@ const textHeaders = (source: "ai" | "prepared") => ({
 })
 
 export async function POST(req: Request) {
+  if (!AI_GUIDANCE_ENABLED) return fail("Quran guidance is coming soon.", 503)
+
   const client = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local"
   if (overLimit(client)) return fail("Too many questions at once. Wait a minute, then try again.", 429)
 
