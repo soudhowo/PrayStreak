@@ -81,7 +81,7 @@ export function Settings({ state, today, install }: Props) {
         <Backup state={state} />
 
         <Section title="Install">
-          <p>Add PrayStreak to your home screen to open it like an app. Everything except Quran guidance works offline.</p>
+          <p>Add PrayStreak to your home screen to open it like an app. It works offline too.</p>
           {install ? (
             <Button className="mt-3" onClick={() => install.prompt()}>
               Install PrayStreak

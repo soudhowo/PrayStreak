@@ -19,7 +19,7 @@ Help people pray the five daily prayers consistently: know when the next prayer 
 - Missed prayers feed a qada count.
 - Also: history and insights, reminders, qibla, tasbih, Hijri date and Ramadan mode, install and offline use, backup and restore.
 - All records stay in the browser. There are no accounts. Reminders work only while the app is open.
-- Quran guidance uses OpenAI, needs a server API key and a connection, and is not a substitute for a scholar.
+- Quran guidance is off and shows "Coming soon", because the owner does not want API costs. When on, it uses OpenAI, needs a server API key and a connection, and is not a substitute for a scholar.
 
 ## Brand Commitments
 - Name: PrayStreak.

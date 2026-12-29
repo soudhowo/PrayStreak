@@ -3,6 +3,7 @@
 import { Send } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { AI_GUIDANCE_ENABLED } from "@/lib/features"
 import { cn } from "@/lib/utils"
 import { Screen } from "./screen"
 
@@ -24,7 +25,33 @@ const QUESTIONS = [
   "What does the Quran teach about gratitude?",
 ]
 
+function Verse() {
+  return (
+    <figure className="mt-10 max-w-[60ch]">
+      <blockquote className="text-lg">
+        “And whoever relies upon Allah, then He is sufficient for him. Indeed, Allah will accomplish His purpose.”
+      </blockquote>
+      <figcaption className="mt-1 text-muted-foreground">Quran 65:3</figcaption>
+    </figure>
+  )
+}
+
 export function Guidance({ online }: { online: boolean }) {
+  return AI_GUIDANCE_ENABLED ? <GuidanceChat online={online} /> : <GuidanceComingSoon />
+}
+
+function GuidanceComingSoon() {
+  return (
+    <Screen title="Quran guidance" lead={<p className="mt-1.5 max-w-[60ch]">Coming soon.</p>}>
+      <p className="max-w-[60ch]">
+        You will be able to ask questions here and get answers with verses from the Quran. For now, please ask a qualified scholar.
+      </p>
+      <Verse />
+    </Screen>
+  )
+}
+
+function GuidanceChat({ online }: { online: boolean }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState("")
   const [busy, setBusy] = useState(false)
@@ -139,12 +166,7 @@ export function Guidance({ online }: { online: boolean }) {
         {messages.length > 0 && form}
         <div ref={end} className="scroll-mb-28" />
         {messages.length === 0 && (
-          <figure className="mt-10 max-w-[60ch]">
-            <blockquote className="text-lg">
-              “And whoever relies upon Allah, then He is sufficient for him. Indeed, Allah will accomplish His purpose.”
-            </blockquote>
-            <figcaption className="mt-1 text-muted-foreground">Quran 65:3</figcaption>
-          </figure>
+          <Verse />
         )}
       </div>
     </Screen>
